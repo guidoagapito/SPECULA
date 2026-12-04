@@ -19,9 +19,9 @@ class ModalAnalysis(BaseProcessingObj):
     by an influence function (e.g. Zernike polynomials).
 
     The modal mask must have the shape of the input electric fields (checked
-    in setup()) and contain only their valid pixels, with amplitude > 0
-    (checked at the first trigger): otherwise a ValueError is raised, unless
-    allow_invalid_mask_pixels is True.
+    in setup()), otherwise a ValueError is raised. At the first trigger the
+    mask is also checked against the pixels with amplitude > 0 of each input:
+    see max_invalid_mask_fraction.
     """
     def __init__(self,
                 ifunc: IFunc=None,
@@ -36,7 +36,7 @@ class ModalAnalysis(BaseProcessingObj):
                 dorms: bool=None,
                 n_inputs: int=1,
                 remove_piston: bool=True,
-                allow_invalid_mask_pixels: bool=False,
+                max_invalid_mask_fraction: float=0.005,
                 target_device_idx: int=None,
                 precision: int=None):
         """
@@ -73,16 +73,21 @@ class ModalAnalysis(BaseProcessingObj):
         remove_piston : bool, optional
             Whether to remove the global piston term from the modes when inverting
             the influence function (default: True)
-        allow_invalid_mask_pixels : bool, optional
-            If True, mask pixels falling on zero-amplitude pixels of an input
-            electric field only give a warning (number and fraction of such
-            pixels, once per input at the first trigger) instead of an error
-            (default: False). This happens for example with a mirror out of the
-            pupil plane, as M4 of the ELT conjugated at some hundred metres: its
-            mask, projected along the direction of the source, does not match
-            the pupil exactly. Those pixels stay in the modal fit with the phase
-            they carry (the phase of the layers is summed also where the
-            amplitude is zero), so the modal coefficients include it.
+        max_invalid_mask_fraction : float, optional
+            Maximum fraction of the modal mask pixels that may fall on
+            zero-amplitude pixels of an input electric field (default: 0.005).
+            Checked once per input at the first trigger: a larger fraction
+            raises a ValueError (e.g. a mask shifted with respect to the
+            pupil), a smaller non-zero one only gives a warning with the
+            number and fraction of such pixels. Set 0 to raise on any such
+            pixel. Small fractions happen for example with a mirror out of the
+            pupil plane, as M4 of the ELT: its mask, projected along the
+            direction of the source, does not match the pupil exactly. Those
+            pixels stay in the modal fit with the phase they carry (the phase
+            of the layers is summed also where the amplitude is zero).
+            The check is geometric: with Fresnel propagation the amplitude is
+            almost never exactly zero, so it detects (almost) nothing, and
+            pixels with a very low amplitude are not detected.
         target_device_idx : int [1], optional
             Target device for computation (-1 for CPU, >=0 for GPU)
         precision : int [1], optional
@@ -132,7 +137,10 @@ class ModalAnalysis(BaseProcessingObj):
         if nmodes is not None and nmodes > self._n_modes:
             raise ValueError(f'nmodes ({nmodes}) is larger than the number of available modes ({self._n_modes})')
         self._n_inputs = n_inputs
-        self.allow_invalid_mask_pixels = allow_invalid_mask_pixels
+        if not 0 <= max_invalid_mask_fraction <= 1:
+            raise ValueError(f'max_invalid_mask_fraction must be in [0, 1], '
+                             f'got {max_invalid_mask_fraction}')
+        self.max_invalid_mask_fraction = max_invalid_mask_fraction
         self._mask_pixels_checked = False
 
         if dorms is not None:
@@ -251,17 +259,19 @@ class ModalAnalysis(BaseProcessingObj):
 
     def _check_mask_pixels(self):
         mask = self.phase2modes.mask_inf_func > 0
+        n_mask = int(self.xp.count_nonzero(mask))
         for i, ef in enumerate(self._input_efs()):
             n_invalid = int(self.xp.count_nonzero(mask & ~(ef.A > 0)))
             if n_invalid > 0:
+                fraction = n_invalid / n_mask
                 msg = (f'ModalAnalysis: {n_invalid} pixels of the modal mask '
-                       f'({100 * n_invalid / int(self.xp.count_nonzero(mask)):.2f}%) fall on '
+                       f'({100 * fraction:.2f}%) fall on '
                        f'invalid (zero amplitude) pixels of input electric field {i}')
-                if self.allow_invalid_mask_pixels:
-                    warnings.warn(msg + ': they stay in the modal fit with the phase they carry',
-                                  RuntimeWarning)
-                else:
-                    raise ValueError(msg + ' (set allow_invalid_mask_pixels=True to only warn)')
+                if fraction > self.max_invalid_mask_fraction:
+                    raise ValueError(msg + f', more than max_invalid_mask_fraction='
+                                     f'{self.max_invalid_mask_fraction}')
+                warnings.warn(msg + ': they stay in the modal fit with the phase they carry',
+                              RuntimeWarning)
 
     def setup(self):
         super().setup()

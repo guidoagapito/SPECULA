@@ -18,7 +18,7 @@ Entries are short; the PR linked to each one has the details.
 ### Interface changes
 
 - `display_mcao_geom`: new `central_obstruction_ratio`, to draw the GS patches as annuli (#941)
-- `ModalAnalysis`: new `allow_invalid_mask_pixels` (default `False`), to only warn when mask pixels fall on zero-amplitude pixels of the input field, e.g. with a mirror out of the pupil plane such as M4
+- `ModalAnalysis`: new `max_invalid_mask_fraction` (default 0.005): mask pixels on zero-amplitude pixels of the input field only give a warning up to this fraction of the mask, an error above it (before: an error for any such pixel), e.g. with a mirror out of the pupil plane such as M4
 - Filters with a fractional `delay` raise an error if their input is not refreshed at every time step (they would mix two sensor frames): use an integer `delay` and `DelayLine`; `control_ref` of `params_morfeo_full.yml` now has `delay: 0` (#932)
 - Requires SynIM 2.1.0 (was 1.3.0): SynIM interaction matrices of rotated or magnified components now use the same pixel-centre convention as `Interp2D` (#877) (#926)
 - The simulation framework (base classes, `Simul`, generic data and processing objects, math and control objects) is now the `iteras` package; `specula.*` imports, class names and parameter files are unchanged (#828, #843, #847)

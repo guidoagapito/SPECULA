@@ -597,12 +597,12 @@ class TestModalAnalysisMaskChecks(unittest.TestCase):
     @cpu_and_gpu
     def test_invalid_mask_pixels_warn_when_allowed(self, target_device_idx, xp):
         """
-        With allow_invalid_mask_pixels=True the invalid mask pixels give a
+        With max_invalid_mask_fraction=1 the invalid mask pixels give a
         RuntimeWarning with their exact number (no error), and the analysis
         runs and produces the modes.
         """
         ma, _, n_invalid = self._invalid_case(target_device_idx, xp,
-                                              allow_invalid_mask_pixels=True)
+                                              max_invalid_mask_fraction=1.0)
         ma.setup()
         with self.assertWarns(RuntimeWarning) as cm:
             ma.check_ready(self.T)
@@ -612,6 +612,37 @@ class TestModalAnalysisMaskChecks(unittest.TestCase):
         out = ma.outputs['out_modes']
         self.assertEqual(out.generation_time, self.T)
         self.assertEqual(cpuArray(out.value).shape, (self.NMODES,))
+
+    def _one_invalid_pixel_case(self, target_device_idx, xp, **kwargs):
+        """Mask disk over the full frame (~450 px), one mask pixel with zero amplitude:
+        a fraction (~0.2%) below the default max_invalid_mask_fraction (0.5%)"""
+        npixels = 24
+        ma, _, idx, mask = self._make_ma(npixels, 1.0, target_device_idx, xp, **kwargs)
+        ef = self._make_ef(npixels, target_device_idx, xp)
+        ef.A[idx[0][0], idx[1][0]] = 0
+        fraction = 1 / int((cpuArray(mask) > 0).sum())
+        self.assertLess(fraction, 0.005)
+        ma.inputs['in_ef'].set(ef)
+        ma.setup()
+        return ma
+
+    @cpu_and_gpu
+    def test_small_invalid_fraction_warns_by_default(self, target_device_idx, xp):
+        ma = self._one_invalid_pixel_case(target_device_idx, xp)
+        with self.assertWarns(RuntimeWarning) as cm:
+            ma.check_ready(self.T)
+        self.assertIn('1 pixels', str(cm.warning))
+
+    @cpu_and_gpu
+    def test_small_invalid_fraction_raises_with_zero_threshold(self, target_device_idx, xp):
+        ma = self._one_invalid_pixel_case(target_device_idx, xp, max_invalid_mask_fraction=0)
+        with self.assertRaises(ValueError):
+            ma.check_ready(self.T)
+
+    def test_invalid_max_invalid_mask_fraction(self):
+        for value in (-0.1, 1.5):
+            with self.assertRaises(ValueError):
+                self._make_ma(24, 1.0, -1, np, max_invalid_mask_fraction=value)
 
     @cpu_and_gpu
     def test_mask_check_runs_only_at_first_trigger(self, target_device_idx, xp):
