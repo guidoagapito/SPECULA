@@ -63,6 +63,7 @@ Entries are short; the PR linked to each one has the details.
 
 ### Other
 
+- Documentation: two `SsrFilter` tutorials, basic state-space control (run by the sensor, latency, applied command, several sensors) and periodic / multi-rate models (`dt`, `start_time`, `sensor_schedule`, stability from the monodromy); new page on `IirFilter` and `SsrFilter` as process models (discretization at the time step, generators as inputs, held command in multi-rate loops); step response tutorial: delay and `:-1` counted in time steps, not frames (#PR3)
 - Documentation: installation page review: any conda distribution (Anaconda, Miniconda or Miniforge), pip extras and MPI, pycairo pin of orthogram, no `conda update --all` (#942)
 - Documentation: new page "Loop delay": how to set the delay of a loop, also in multi-rate (delay to add = total delay − sensor integration time); filter `delay` counted in filter triggers, `:-1` one time step; with tests of the delay units and of the stability limits (#930, #938)
 - Fixed `params.yml` saved by `DataStore` with `input_list`, which could not be rerun (#933)
