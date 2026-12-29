@@ -409,16 +409,19 @@ class AtmoPropagation(BaseProcessingObj):
         layer_list = self.common_layer_list + self.atmo_layer_list
 
         for layer in layer_list:
-            if self.magnification_list[layer] is not None and self.magnification_list[layer] != 1:
-                # update layer phase filling the missing values to avoid artifacts during interpolation
-                mask_valid = layer.A != 0
-                local_mean = local_mean_rebin(
-                    layer.phaseInNm,
-                    mask_valid,
-                    self.xp,
-                    block_size=self._block_size[layer]
-                )
-                layer.phaseInNm[~mask_valid] = local_mean[~mask_valid]
+            self._extend_phase(layer)
+
+    def _extend_phase(self, layer):
+        '''Extend the phase of a layer outside its mask, to avoid artifacts during interpolation'''
+        if self.magnification_list[layer] is not None and self.magnification_list[layer] != 1:
+            mask_valid = layer.A != 0
+            local_mean = local_mean_rebin(
+                layer.phaseInNm,
+                mask_valid,
+                self.xp,
+                block_size=self._block_size[layer]
+            )
+            layer.phaseInNm[~mask_valid] = local_mean[~mask_valid]
 
     def propagation_layers(self):
         '''The layers in the order they are crossed'''
