@@ -7,7 +7,7 @@ Entries are short; the PR linked to each one has the details.
 
 ### New processing and data objects
 
-- ...
+- `TracedMaps`, `TracedAtmoPropagation`: geometric propagation through an optical system computed by a ray tracer (pupil and DM distortion of each source, nominal OPD, intensity).
 
 ### Interface changes
 

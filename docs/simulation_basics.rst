@@ -28,6 +28,7 @@ Processing objects perform the main computational tasks:
 **Example Processing Objects:**
 
 * ``AtmoPropagation`` - Turbulence propagation
+* ``TracedAtmoPropagation`` - The same, with the pupil and DM distortion computed by a ray tracer
 * ``Slopesc`` - Wavefront sensor data processing
 * ``ModalRec`` - Slope-to-modes conversion
 * ``DM`` - Mirror command application
