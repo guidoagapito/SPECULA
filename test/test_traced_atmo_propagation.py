@@ -60,7 +60,7 @@ def ideal_position(geometry, altitude, x_pupil, y_pupil, airmass=1.0):
 
 
 def make_maps(geometry, surfaces, airmass=1.0, distortion=None,
-              opd_nm=None, intensity=None, weight=None):
+              opd_nm=None, opd_tilt_arcsec=None, intensity=None, weight=None):
     '''
     Maps of an ideal system. *geometry* is {source: (r, phi, height)}, *surfaces*
     is {name: altitude}, with the pupil first. *distortion* is {surface: function
@@ -86,6 +86,7 @@ def make_maps(geometry, surfaces, airmass=1.0, distortion=None,
                       surface_heights=list(surfaces.values()),
                       coords=coords,
                       opd_nm=np.zeros(shape) if opd_nm is None else opd_nm,
+                      opd_tilt_arcsec=np.zeros((n_src, 2)) if opd_tilt_arcsec is None else opd_tilt_arcsec,
                       intensity=np.ones(shape) if intensity is None else intensity,
                       weight=weight)
 
@@ -329,6 +330,20 @@ class TestStaticTerms(unittest.TestCase):
         self.check(target_device_idx, True, False, False)
 
     @cpu_and_gpu
+    def test_nominal_tilt(self, target_device_idx, xp):
+        '''Applied only if requested'''
+        tilt = np.array([[0.02, 0.0], [-0.01, 0.03]])       # [arcsec]
+        x, y = grid(N_PIXELS, N_PIXELS)
+        for apply_nominal_tilt in (False, True):
+            prop = make_traced(target_device_idx, make_sources(target_device_idx, **self.GEOMETRY),
+                               make_maps(self.GEOMETRY, self.SURFACES, opd_tilt_arcsec=tilt), [None],
+                               apply_nominal_tilt=apply_nominal_tilt)
+            setup_prop(prop, [make_layer(target_device_idx, np.zeros((100, 100)))])
+            step(prop)
+            for name, slope in zip(self.GEOMETRY, tilt * ASEC2RAD * 1e9):
+                assert_field(prop, name, 1.0, apply_nominal_tilt * (slope[0] * x + slope[1] * y))
+
+    @cpu_and_gpu
     def test_intensity(self, target_device_idx, xp):
         self.check(target_device_idx, False, True, False)
 
@@ -463,6 +478,32 @@ class TestMaskEdge(unittest.TestCase):
             step(prop, t)
             amplitude, phase = output(prop, 'one')
             np.testing.assert_allclose(phase[amplitude > 0], 100.0, rtol=0, atol=PHASE_TOL_NM)
+
+
+class TestVignettingWarning(unittest.TestCase):
+
+    def warnings(self, dm_radius, displacement):
+        '''Pupil stop of 1.5 m radius with a central hole, and a DM with a mask of radius *dm_radius*'''
+        r = np.hypot(*grid(N_PIXELS, N_PIXELS))
+        r_dm = np.hypot(*grid(60, 60))
+        stop = ((r < 1.5) & (r > 0.4)).astype(float)
+        dm = ((r_dm < dm_radius) & (r_dm > 0.4 - 2 * displacement)).astype(float)
+        maps = make_maps(dict(one=STAR_ON_AXIS), {'M1': 0.0, 'DM': 0.0},
+                         distortion={'DM': lambda x, y: (x + displacement, y)})
+        prop = make_traced(-1, make_sources(-1, one=STAR_ON_AXIS), maps, ['M1', 'DM'])
+        with unittest.mock.patch.object(prop.logger, 'warning') as warning:
+            setup_prop(prop, [make_layer(-1, 0 * stop, stop), make_layer(-1, 0 * dm, dm)])
+        return [call.args[0] for call in warning.call_args_list]
+
+    def test_warning(self):
+        # The hole of the stop is not a reason to warn
+        self.assertEqual(self.warnings(1.5, 0.0), [])
+        # Mask as large as the pupil: the distortion moves rays outside it
+        messages = self.warnings(1.5, 0.15)
+        self.assertEqual(len(messages), 1)
+        self.assertIn('mask of the layer DM', messages[0])
+        # Mask with a margin
+        self.assertEqual(self.warnings(1.8, 0.15), [])
 
 
 class TestErrors(unittest.TestCase):

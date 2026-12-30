@@ -36,9 +36,11 @@ class TracedAtmoPropagation(AtmoPropagation):
     magnification is an error, and so is a source or a layer with a direction or height
     different from those used by the ray tracer.
 
-    The nominal OPD includes the tilt due to the field distortion of the system: the image of
-    an off-axis source moves accordingly. A sensor centred on the real image does not
-    see this tilt: in that case remove it from the OPD before creating the maps.
+    The field distortion of the system moves the image of an off-axis source: it is the tilt of
+    the nominal OPD. By default it is not applied, that is, each sensor is centred on the real
+    image of its source. With *apply_nominal_tilt* the sensors are where an ideal system would
+    form the images, and they see the tilt. The direction of the source on the sky, and so the
+    footprints on the layers, are the same in the two cases.
 
     Close to the edge of the mask of a common layer the interpolation also reads pixels
     outside the mask: they are set to the phase of the nearest pixel inside, in the layer itself.
@@ -57,6 +59,7 @@ class TracedAtmoPropagation(AtmoPropagation):
                  source_dict: dict,
                  traced_maps: TracedMaps,
                  common_layer_maps: list,
+                 apply_nominal_tilt: bool=False,
                  telescope_altitude_m: float=None,
                  enable_chromatic_effect: bool=False,
                  chromatic_reference_wavelengthInNm: float=None,
@@ -75,6 +78,8 @@ class TracedAtmoPropagation(AtmoPropagation):
             Name of the surface of *traced_maps* for each layer of the input
             *common_layer_list*, in the same order. None (null in a yml file) for a layer
             without a map, that is ideally conjugated at its height.
+        apply_nominal_tilt : bool
+            Add the tilt of the nominal OPD, for all the sources (default: False).
         telescope_altitude_m : float [m], optional
             See AtmoPropagation (default: None).
         enable_chromatic_effect : bool
@@ -103,7 +108,10 @@ class TracedAtmoPropagation(AtmoPropagation):
         self._nominal_amplitude = {}
         for name in self.source_dict:
             i = traced_maps.source_index(name)
-            self._nominal_opd[name] = self.to_xp(traced_maps.opd_nm[i], dtype=self.dtype)
+            opd_nm = traced_maps.opd_nm[i]
+            if apply_nominal_tilt:
+                opd_nm = opd_nm + traced_maps.tilt_opd_nm(name)
+            self._nominal_opd[name] = self.to_xp(opd_nm, dtype=self.dtype)
             self._nominal_amplitude[name] = self.to_xp(np.sqrt(traced_maps.intensity[i]), dtype=self.dtype)
 
     # ---------------------------------------------------------------- checks
@@ -232,6 +240,37 @@ class TracedAtmoPropagation(AtmoPropagation):
                         self._weight_terms[source_name].append(
                             (layer, self._interpolator(layer, col, row),
                              self.to_xp(weight - 1, dtype=self.dtype)))
+
+        self._warn_if_vignetted()
+
+    def _warn_if_vignetted(self):
+        """
+        Warn if a DM (a layer with a map, not on the entrance pupil) stops rays that the
+        pupil stop lets through. It happens if its mask has no margin around the ideal footprint.
+        """
+        for source_name in self.source_dict:
+            lit = self.traced_maps.intensity[self.traced_maps.source_index(source_name)] > 0
+            seen = {}           # rays that fall on the mask of each layer with a map
+            for i, (layer, surface_name) in enumerate(zip(self.common_layer_list, self.common_layer_maps)):
+                if surface_name is None:
+                    continue
+                col, row = self._to_layer_pixels(source_name, layer,
+                                                 *self.traced_maps.surface_position(source_name, surface_name))
+                n_rows, n_cols = layer.size
+                # nearest pixel; the rays outside the layer are not lit, they are already excluded
+                col = np.clip(np.rint(col).astype(int), 0, n_cols - 1)
+                row = np.clip(np.rint(row).astype(int), 0, n_rows - 1)
+                seen[i] = cpuArray(layer.A)[row, col] != 0
+
+            on_pupil = [i for i in seen if self.common_layer_maps[i] == self.traced_maps.surface_names[0]]
+            for i in on_pupil:
+                lit = lit & seen[i]
+            for i in seen:
+                n_lost = (lit & ~seen[i]).sum()
+                if n_lost > 0:
+                    self.logger.warning(f'Source {source_name}: {n_lost} rays of {lit.sum()} fall outside the'
+                                        f' mask of the layer {self.common_layer_maps[i]}. If this vignetting is'
+                                        f' not real, use a mask larger than the footprint.')
 
     def _interpolator(self, layer, col, row):
         return Interp2D(layer.size, col.shape, xx=self.to_xp(col, dtype=self.dtype),

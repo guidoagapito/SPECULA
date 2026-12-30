@@ -5,6 +5,8 @@ from specula import cpuArray
 from specula.base_data_obj import BaseDataObj
 from iteras.lib import storage
 
+ASEC2RAD = np.pi / 180 / 3600
+
 
 class TracedMaps(BaseDataObj):
     """
@@ -34,6 +36,7 @@ class TracedMaps(BaseDataObj):
                  surface_heights,
                  coords,
                  opd_nm,
+                 opd_tilt_arcsec,
                  intensity,
                  weight=None,
                  target_device_idx: int=None,
@@ -62,7 +65,13 @@ class TracedMaps(BaseDataObj):
             two axes are (row, column), i.e. (y, x).
         opd_nm : array-like [nm]
             Optical path difference of the nominal design, shape (n_sources, n, n). Positive
-            for a longer path. It includes the tilt due to the field distortion.
+            for a longer path. The tilt must be removed (see remove_tilt) and given in
+            *opd_tilt_arcsec*.
+        opd_tilt_arcsec : array-like [arcsec]
+            Tilt of the optical path difference of each source along x and y, shape
+            (n_sources, 2): its slope on the pixels of the pupil. It is due to the field distortion:
+            the real image is not where an ideal system would form it. A positive tilt (longer path
+            at positive x) moves the image as if the source were displaced towards negative x.
         intensity : array-like
             Relative intensity on the sensor pupil, shape (n_sources, n, n).
             Pixels that receive no light are 0; their coordinates must still be finite.
@@ -84,6 +93,7 @@ class TracedMaps(BaseDataObj):
         self.surface_heights = self._host_array(surface_heights)
         self.coords = self._host_array(coords)
         self.opd_nm = self._host_array(opd_nm)
+        self.opd_tilt_arcsec = self._host_array(opd_tilt_arcsec)
         self.intensity = self._host_array(intensity)
         self.weight = None if weight is None else self._host_array(weight)
         self._check()
@@ -104,6 +114,7 @@ class TracedMaps(BaseDataObj):
             'surface_heights': (n_surfaces,),
             'coords': (n_sources, n_surfaces, 2, n, n),
             'opd_nm': (n_sources, n, n),
+            'opd_tilt_arcsec': (n_sources, 2),
             'intensity': (n_sources, n, n),
             'weight': (n_sources, n_surfaces, n, n),
         }
@@ -147,6 +158,44 @@ class TracedMaps(BaseDataObj):
         """Positions (x, y) [m] on the entrance pupil of the rays of a source"""
         return self.surface_position(source_name, self.surface_names[0])
 
+    @staticmethod
+    def _pixel_positions(n, pixel_pitch):
+        """Positions (x, y) [m] of the pixel centres of the pupil, from the pupil centre"""
+        centres = (np.arange(n) - (n - 1) / 2) * pixel_pitch
+        return np.meshgrid(centres, centres)
+
+    @staticmethod
+    def remove_tilt(opd_nm, lit, pixel_pitch):
+        """
+        Split the optical path difference of a source in tilt and all the rest.
+
+        Parameters
+        ----------
+        opd_nm : ndarray [nm]
+            Optical path difference, shape (n, n).
+        lit : ndarray of bool
+            Pixels used for the least-squares fit of the plane, shape (n, n).
+        pixel_pitch : float [m]
+            Pixel pitch of the pupil.
+
+        Returns
+        -------
+        opd_nm : ndarray [nm]
+            Optical path difference without tilt (the piston is not changed).
+        tilt_arcsec : ndarray [arcsec]
+            Tilt along x and y, shape (2,).
+        """
+        x, y = TracedMaps._pixel_positions(opd_nm.shape[0], pixel_pitch)
+        planes = np.stack([np.ones(lit.sum()), x[lit], y[lit]], axis=1)
+        _, slope_x, slope_y = np.linalg.lstsq(planes, opd_nm[lit], rcond=None)[0]      # [nm/m]
+        return opd_nm - slope_x * x - slope_y * y, np.array([slope_x, slope_y]) * 1e-9 / ASEC2RAD
+
+    def tilt_opd_nm(self, source_name):
+        """Optical path difference [nm] of the tilt of a source, shape (n, n)"""
+        x, y = self._pixel_positions(self.pixel_pupil, self.pixel_pitch)
+        tilt_x, tilt_y = self.opd_tilt_arcsec[self.source_index(source_name)] * ASEC2RAD * 1e9    # [nm/m]
+        return tilt_x * x + tilt_y * y
+
     # There is no single value to get/set
     def get_value(self):
         raise NotImplementedError
@@ -174,6 +223,7 @@ class TracedMaps(BaseDataObj):
                               'surface_heights': self.surface_heights,
                               'coords': self.coords,
                               'opd_nm': self.opd_nm,
+                              'opd_tilt_arcsec': self.opd_tilt_arcsec,
                               'intensity': self.intensity,
                               'weight': self.weight},
                              overwrite=overwrite)
@@ -199,10 +249,11 @@ class TracedMaps(BaseDataObj):
                 surface_heights=f.read('surface_heights'),
                 coords=f.read('coords'),
                 opd_nm=f.read('opd_nm'),
+                opd_tilt_arcsec=f.read('opd_tilt_arcsec'),
                 intensity=f.read('intensity'),
                 weight=f.read('weight') if f.has('weight') else None,
                 target_device_idx=target_device_idx)
 
     def array_for_display(self):
-        """Nominal optical path difference of all the sources, side by side"""
+        """Nominal optical path difference of all the sources, without tilt, side by side"""
         return np.hstack(list(self.opd_nm))
