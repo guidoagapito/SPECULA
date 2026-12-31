@@ -32,6 +32,7 @@ Available Data Objects
 
 **System Geometry**
    * :class:`~specula.data_objects.pupdata.PupData` - Telescope pupil geometry and indexing
+   * :class:`~specula.data_objects.traced_maps.TracedMaps` - Positions of the rays on the pupil and on the DMs, from a ray tracer
    * :class:`~specula.data_objects.pupilstop.Pupilstop` - Pupil masks and obstruction patterns
    * :class:`~specula.data_objects.layer.Layer` - Atmospheric or optical layers
    * :class:`~specula.data_objects.source.Source` - Guide star and science target definitions

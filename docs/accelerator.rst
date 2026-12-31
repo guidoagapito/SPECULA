@@ -69,7 +69,7 @@ declares that the graph will do the same as ``trigger_code()`` at all the
 following steps:
 
 * the classes that declare it after checking their ``trigger_code()``:
-  ``AtmoEvolution``, ``AtmoPropagation`` (without Fresnel propagation),
+  ``AtmoEvolution``, ``AtmoPropagation`` (without Fresnel propagation), ``TracedAtmoPropagation``,
   ``ModulatedPyramid`` and its derived classes (with ``cuda_stream_enable``),
   ``SH``, ``ShSlopec``, ``AVC``, ``WaveGenerator`` (the only generator), ``IirFilter`` and its derived classes
   (``Integrator``, ``LowPassFilter``, ``DynamicIirFilter``,

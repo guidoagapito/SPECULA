@@ -11,7 +11,7 @@ describe the system as in Zemax, or you read a Zemax file, and then you can:
 - see where the light falls on a surface, for example on a deformable mirror;
 - move or tilt a surface and see what changes.
 
-You need no GPU and no knowledge of SPECULA. These pages are for optical designers, and for whoever wants to
+You need no GPU and, but for the last tutorial, no knowledge of SPECULA. These pages are for optical designers, and for whoever wants to
 understand the optics in front of an adaptive optics system.
 
 Before you start
@@ -49,6 +49,16 @@ ends with something to try.
    Classical Cassegrain and Ritchey-Chrétien <ray_tracing_cassegrain>
    A relay with two deformable mirrors <ray_tracing_dm_relay>
    The Keck telescope and its adaptive optics relay <ray_tracing_keck_relay>
+
+From the optical design to the AO simulation
+--------------------------------------------
+
+For the users of SPECULA: how to use the traced system in a simulation, and how to know if the distortion matters.
+
+.. toctree::
+   :maxdepth: 1
+
+   Maps of the relay with two DMs, and error of the correction <ray_tracing_to_ao>
 
 Read a Zemax file
 -----------------

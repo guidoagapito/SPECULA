@@ -7,7 +7,8 @@ Entries are short; the PR linked to each one has the details.
 
 ### New processing and data objects
 
-- `specula.lib.ray_tracing`: sequential ray tracer; `OpticalSystem` describes a system as in Zemax (mm, degrees), with table, layout, spot diagram, OPD map and displaced surfaces; `read_zmx` reads a Zemax file.
+- `TracedMaps`, `TracedAtmoPropagation`: geometric propagation through an optical system computed by a ray tracer (pupil and DM distortion of each source, nominal OPD, intensity).
+- `specula.lib.ray_tracing`: sequential ray tracer; `OpticalSystem` describes a system as in Zemax (mm, degrees), with table, layout, spot diagram, OPD map and displaced surfaces; `read_zmx` reads a Zemax file. `maps_builder.make_traced_maps` traces the sources through the system and makes the `TracedMaps`.
 
 ### Interface changes
 

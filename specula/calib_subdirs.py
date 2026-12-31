@@ -65,6 +65,7 @@ CALIB_SUBDIRS = {
     'Source': 'data/',
     'SpatioTempArray': 'arrays/',
     'SubapData': 'subapdata/',
+    'TracedMaps': 'traced_maps/',
     'vibrations': 'vibrations/',
     'Layer': 'layers/',
     'projection': 'popt/',
