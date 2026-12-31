@@ -7,7 +7,7 @@ Entries are short; the PR linked to each one has the details.
 
 ### New processing and data objects
 
-- ...
+- `specula.lib.ray_tracing`: sequential ray tracer; `OpticalSystem` describes a system as in Zemax (mm, degrees), with table, layout, spot diagram, OPD map and displaced surfaces; `read_zmx` reads a Zemax file.
 
 ### Interface changes
 

@@ -36,6 +36,13 @@ Tutorials
 
    tutorials/index
 
+Ray tracing
+-----------
+.. toctree::
+   :maxdepth: 1
+
+   Ray tracing of telescopes and instruments <tutorials/ray_tracing>
+
 Developer Guide
 ---------------
 .. toctree::
@@ -60,6 +67,7 @@ Detailed API documentation of SPECULA:
    Data Objects Summary <api/data_objects_summary>
    Data Objects API <api/data_objects>
    Utility Functions API <api/lib>
+   Ray Tracing API <api/ray_tracing>
 
 The iteras framework
 --------------------

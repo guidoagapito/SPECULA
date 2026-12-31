@@ -8,6 +8,8 @@ A comprehensive collection of tutorials to help you get started with SPECULA and
 The step response, control stability and state-space control tutorials use only the generic objects of iteras, the simulation
 framework of SPECULA: they do not need any AO object, and run with the ``iteras`` command too.
 
+The tutorials on the ray tracing of telescopes and instruments have their own page: :ref:`ray_tracing_tutorials`.
+
 .. toctree::
    :maxdepth: 1
 

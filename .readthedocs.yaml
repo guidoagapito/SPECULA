@@ -9,6 +9,9 @@ build:
   os: ubuntu-24.04
   tools:
     python: "3.13"
+  # needed by nbsphinx to convert the notebooks
+  apt_packages:
+    - pandoc
 
 # Build documentation in the "docs/" directory with Sphinx
 sphinx:

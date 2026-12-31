@@ -82,6 +82,9 @@ PAGES = [
      'Utility functions and libraries. The generic ones are in iteras: see '
      ':doc:`iteras_lib`.',
      'lib'),
+    ('specula/lib/ray_tracing', 'specula.lib.ray_tracing', 'Ray Tracing API',
+     'Sequential ray tracing of an optical system.',
+     'ray_tracing'),
     ('iteras', 'iteras', 'iteras Core API',
      'Simulation framework: base classes, simulation, connections, accelerator, '
      'tracing and plugin registry.',

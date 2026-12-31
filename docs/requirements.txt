@@ -8,3 +8,5 @@ pydata_sphinx_theme
 myst-parser
 lxml_html_clean
 toml
+# colours of the code in the notebooks
+ipython

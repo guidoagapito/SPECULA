@@ -51,6 +51,9 @@ extensions = ['sphinx.ext.autodoc',
               'numpydoc',
               ]
 
+# The notebooks are saved with their outputs: never run them during the build
+nbsphinx_execute = 'never'
+
 # Make autosummary behavior deterministic across Sphinx versions.
 autosummary_generate = True
 autosummary_generate_overwrite = True
